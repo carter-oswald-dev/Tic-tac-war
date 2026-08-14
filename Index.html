@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe Image Analyzer</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        padding: 20px;
+        background: #111;
+        color: #eee;
+        font-family: Arial, sans-serif;
+    }
+
+    .container {
+        max-width: 1000px;
+        margin: auto;
+    }
+
+    h1 {
+        margin-top: 0;
+    }
+
+    .panel {
+        background: #1d1d1d;
+        border: 1px solid #333;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 16px;
+    }
+
+    button,
+    input[type="file"] {
+        margin: 5px;
+    }
+
+    button {
+        background: #333;
+        color: white;
+        border: 1px solid #555;
+        border-radius: 6px;
+        padding: 9px 14px;
+        cursor: pointer;
+    }
+
+    button:hover {
+        background: #444;
+    }
+
+    button.primary {
+        background: #1769aa;
+        border-color: #2685cc;
+    }
+
+    button.danger {
+        background: #8b2222;
+        border-color: #b83333;
+    }
+
+    canvas {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        border: 2px solid #555;
+        background: white;
+        max-width: 100%;
+        height: auto;
+    }
+
+    .canvas-wrap {
+        overflow: auto;
+        background: #080808;
+        padding: 10px;
+        border-radius: 8px;
+    }
+
+    .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+    }
+
+    .stat {
+        padding: 15px;
+        border-radius: 8px;
+        text-align: center;
+        background: #292929;
+    }
+
+    .stat.x {
+        border: 2px solid #e33;
+    }
+
+    .stat.o {
+        border: 2px solid #ddd;
+    }
+
+    .stat.tie {
+        border: 2px solid #888;
+    }
+
+    .number {
+        font-size: 30px;
+        font-weight: bold;
+    }
+
+    .winner {
+        box-shadow: 0 0 15px currentColor;
+    }
+
+    .hidden {
+        display: none;
+    }
+
+    .warning {
+        background: #493b15;
+        border: 1px solid #927b2a;
+        padding: 12px;
+        border-radius: 7px;
+        margin: 10px 0;
+    }
+
+    .info {
+        color: #aaa;
+        font-size: 14px;
+    }
+
+    #gridCanvas {
+        width: min(600px, 100%);
+    }
+
+    #ditherCanvas {
+        width: min(600px, 100%);
+    }
+
+    .legend {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+    }
+
+    .legend span {
+        padding: 5px 10px;
+        border-radius: 5px;
+        background: #292929;
+    }
+
+    @media (max-width: 600px) {
+        .stats {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <div class="panel">
+        <h1>Image → Tic-Tac-Toe Analyzer</h1>
+
+        <p>
+            Upload an image. Every 3×3 group of pixels becomes a Tic-Tac-Toe
+            board. Black pixels are X and white pixels are O.
+        </p>
+
+        <input
+            id="fileInput"
+            type="file"
+            accept="image/*"
+        >
+
+        <div id="dimensionWarning" class="warning hidden">
+            <strong>The image dimensions are not multiples of 3.</strong>
+            <br><br>
+            Choose what to do:
+            <br>
+            <button id="cropButton">Crop</button>
+            <button id="scaleButton">Downscale</button>
+            <button id="newButton" class="danger">Submit New Image</button>
+        </div>
+
+        <div id="maxWarning" class="warning hidden">
+            This image is larger than 300×300. It will need to be
+            downscaled before it can be processed.
+        </div>
+
+        <div id="controls" class="hidden">
+            <button id="processButton" class="primary">
+                Dither & Analyze
+            </button>
+
+            <button id="resetButton">
+                Submit New Image
+            </button>
+        </div>
+
+        <p id="imageInfo" class="info"></p>
+    </div>
+
+
+    <div id="results" class="hidden">
+
+        <div class="panel">
+            <h2>Dithered 1-Bit Image</h2>
+
+            <div class="canvas-wrap">
+                <canvas id="ditherCanvas"></canvas>
+            </div>
+
+            <p class="info">
+                Every pixel is now either black or white.
+            </p>
+        </div>
+
+
+        <div class="panel">
+            <h2>Tic-Tac-Toe Grid</h2>
+
+            <div class="canvas-wrap">
+                <canvas id="gridCanvas"></canvas>
+            </div>
+
+            <div class="legend">
+                <span>🔴 X = Black</span>
+                <span>⚪ O = White</span>
+                <span>🟡 Tie</span>
+            </div>
+        </div>
+
+
+        <div class="panel">
+            <h2>Results</h2>
+
+            <div class="stats">
+
+                <div id="xStat" class="stat x">
+                    <div>X Wins</div>
+                    <div id="xWins" class="number">0</div>
+                    <div id="xPercent">0%</div>
+                </div>
+
+                <div id="oStat" class="stat o">
+                    <div>O Wins</div>
+                    <div id="oWins" class="number">0</div>
+                    <div id="oPercent">0%</div>
+                </div>
+
+                <div id="tieStat" class="stat tie">
+                    <div>Ties</div>
+                    <div id="ties" class="number">0</div>
+                    <div id="tiePercent">0%</div>
+                </div>
+
+            </div>
+
+            <h3 id="overallResult"></h3>
+
+            <p id="boardInfo" class="info"></p>
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+const MAX_SIZE = 300;
+
+const fileInput = document.getElementById("fileInput");
+const dimensionWarning = document.getElementById("dimensionWarning");
+const maxWarning = document.getElementById("maxWarning");
+const controls = document.getElementById("controls");
+const results = document.getElementById("results");
+const imageInfo = document.getElementById("imageInfo");
+
+const cropButton = document.getElementById("cropButton");
+const scaleButton = document.getElementById("scaleButton");
+const newButton = document.getElementById("newButton");
+
+const processButton = document.getElementById("processButton");
+const resetButton = document.getElementById("resetButton");
+
+const ditherCanvas = document.getElementById("ditherCanvas");
+const gridCanvas = document.getElementById("gridCanvas");
+
+let originalImage = null;
+let preparedCanvas = null;
+
+
+/*
+    Load the image.
+*/
+fileInput.addEventListener("change", function () {
+
+    const file = fileInput.files[0];
+
+    if (!file) return;
+
+    const reader = new FileReader();
+
+    reader.onload = function (event) {
+
+        const img = new Image();
+
+        img.onload = function () {
+
+            originalImage = img;
+
+            dimensionWarning.classList.add("hidden");
+            maxWarning.classList.add("hidden");
+            controls.classList.add("hidden");
+            results.classList.add("hidden");
+
+            imageInfo.textContent =
+                `Original image: ${img.width} × ${img.height}`;
+
+            /*
+                First deal with images larger than 300×300.
+            */
+            if (img.width > MAX_SIZE || img.height > MAX_SIZE) {
+
+                maxWarning.classList.remove("hidden");
+
+                /*
+                    Automatically scale large images down because
+                    the maximum allowed size is 300×300.
+                */
+                prepareDownscaledImage();
+
+                imageInfo.textContent +=
+                    " — automatically downscaled to fit the 300×300 limit.";
+
+                checkDimensions();
+
+                return;
+            }
+
+            checkDimensions();
+        };
+
+        img.src = event.target.result;
+    };
+
+    reader.readAsDataURL(file);
+});
+
+
+/*
+    Check whether dimensions are divisible by 3.
+*/
+function checkDimensions() {
+
+    if (!preparedCanvas) {
+
+        preparedCanvas = document.createElement("canvas");
+        preparedCanvas.width = originalImage.width;
+        preparedCanvas.height = originalImage.height;
+
+        const ctx = preparedCanvas.getContext("2d");
+
+        ctx.drawImage(
+            originalImage,
+            0,
+            0,
+            preparedCanvas.width,
+            preparedCanvas.height
+        );
+    }
+
+    const w = preparedCanvas.width;
+    const h = preparedCanvas.height;
+
+    if (w % 3 !== 0 || h % 3 !== 0) {
+
+        dimensionWarning.classList.remove("hidden");
+        controls.classList.add("hidden");
+
+    } else {
+
+        dimensionWarning.classList.add("hidden");
+        controls.classList.remove("hidden");
+    }
+}
+
+
+/*
+    Crop the image to the nearest smaller multiple of 3.
+
+    The crop is centered.
+*/
+cropButton.addEventListener("click", function () {
+
+    const w = preparedCanvas.width;
+    const h = preparedCanvas.height;
+
+    const newW = Math.floor(w / 3) * 3;
+    const newH = Math.floor(h / 3) * 3;
+
+    const cropX = Math.floor((w - newW) / 2);
+    const cropY = Math.floor((h - newH) / 2);
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = newW;
+    canvas.height = newH;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.drawImage(
+        preparedCanvas,
+        cropX,
+        cropY,
+        newW,
+        newH,
+        0,
+        0,
+        newW,
+        newH
+    );
+
+    preparedCanvas = canvas;
+
+    imageInfo.textContent =
+        `Prepared image: ${newW} × ${newH} — cropped to multiples of 3.`;
+
+    dimensionWarning.classList.add("hidden");
+    controls.classList.remove("hidden");
+});
+
+
+/*
+    Downscale the image.
+
+    The largest dimensions <= 300 that are multiples of 3
+    are selected while approximately preserving aspect ratio.
+*/
+scaleButton.addEventListener("click", function () {
+    prepareDownscaledImage();
+});
+
+
+function prepareDownscaledImage() {
+
+    if (!originalImage) return;
+
+    const oldW = originalImage.width;
+    const oldH = originalImage.height;
+
+    /*
+        Start with a scale that makes the image fit inside 300×300.
+    */
+    let scale = Math.min(
+        300 / oldW,
+        300 / oldH,
+        1
+    );
+
+    let newW = Math.floor((oldW * scale) / 3) * 3;
+    let newH = Math.floor((oldH * scale) / 3) * 3;
+
+    /*
+        Make sure neither dimension becomes zero.
+    */
+    newW = Math.max(3, newW);
+    newH = Math.max(3, newH);
+
+    const canvas = document.createElement("canvas");
+
+    canvas.width = newW;
+    canvas.height = newH;
+
+    const ctx = canvas.getContext("2d");
+
+    ctx.imageSmoothingEnabled = true;
+
+    ctx.drawImage(
+        originalImage,
+        0,
+        0,
+        newW,
+        newH
+    );
+
+    preparedCanvas = canvas;
+
+    imageInfo.textContent =
+        `Prepared image: ${newW} × ${newH} — downscaled to multiples of 3.`;
+
+    dimensionWarning.classList.add("hidden");
+    maxWarning.classList.add("hidden");
+    controls.classList.remove("hidden");
+}
+
+
+/*
+    Submit a new image.
+*/
+newButton.addEventListener("click", reset);
+
+resetButton.addEventListener("click", reset);
+
+function reset() {
+
+    originalImage = null;
+    preparedCanvas = null;
+
+    fileInput.value = "";
+
+    dimensionWarning.classList.add("hidden");
+    maxWarning.classList.add("hidden");
+    controls.classList.add("hidden");
+    results.classList.add("hidden");
+
+    imageInfo.textContent = "";
+}
+
+
+/*
+    DITHERING
+    ----------
+    Floyd-Steinberg error diffusion.
+
+    Converts grayscale into exactly:
+        0   = black
+        255 = white
+*/
+processButton.addEventListener("click", function () {
+
+    if (!preparedCanvas) return;
+
+    const width = preparedCanvas.width;
+    const height = preparedCanvas.height;
+
+    const ctx = preparedCanvas.getContext("2d");
+
+    const source = ctx.getImageData(
+        0,
+        0,
+        width,
+        height
+    );
+
+    /*
+        Convert RGB to grayscale.
+    */
+    const gray = new Float32Array(width * height);
+
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            const i = (y * width + x) * 4;
+
+            const r = source.data[i];
+            const g = source.data[i + 1];
+            const b = source.data[i + 2];
+
+            /*
+                Standard luminance approximation.
+            */
+            gray[y * width + x] =
+                0.299 * r +
+                0.587 * g +
+                0.114 * b;
+        }
+    }
+
+
+    /*
+        Floyd-Steinberg dithering.
+    */
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            const index = y * width + x;
+
+            const oldPixel = gray[index];
+
+            const newPixel =
+                oldPixel < 128 ? 0 : 255;
+
+            const error =
+                oldPixel - newPixel;
+
+            gray[index] = newPixel;
+
+
+            /*
+                Right
+                Down-left
+                Down
+                Down-right
+            */
+            if (x + 1 < width) {
+                gray[index + 1] += error * 7 / 16;
+            }
+
+            if (x - 1 >= 0 && y + 1 < height) {
+                gray[index + width - 1] += error * 3 / 16;
+            }
+
+            if (y + 1 < height) {
+                gray[index + width] += error * 5 / 16;
+            }
+
+            if (x + 1 < width && y + 1 < height) {
+                gray[index + width + 1] += error * 1 / 16;
+            }
+        }
+    }
+
+
+    /*
+        Create final 1-bit-looking image.
+    */
+    const output =
+        new ImageData(width, height);
+
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            const i = (y * width + x) * 4;
+            const value =
+                gray[y * width + x] < 128
+                    ? 0
+                    : 255;
+
+            output.data[i] = value;
+            output.data[i + 1] = value;
+            output.data[i + 2] = value;
+            output.data[i + 3] = 255;
+        }
+    }
+
+
+    /*
+        Display the dithered image.
+    */
+    ditherCanvas.width = width;
+    ditherCanvas.height = height;
+
+    ditherCanvas
+        .getContext("2d")
+        .putImageData(output, 0, 0);
+
+
+    /*
+        Analyze all 3×3 games.
+    */
+    analyzeBoards(
+        output.data,
+        width,
+        height
+    );
+
+    results.classList.remove("hidden");
+});
+
+
+/*
+    Determine whether a 3×3 board contains
+    a winning line.
+*/
+function hasWin(board, player) {
+
+    const lines = [
+
+        // Rows
+        [0, 1, 2],
+        [3, 4, 5],
+        [6, 7, 8],
+
+        // Columns
+        [0, 3, 6],
+        [1, 4, 7],
+        [2, 5, 8],
+
+        // Diagonals
+        [0, 4, 8],
+        [2, 4, 6]
+    ];
+
+    return lines.some(function (line) {
+
+        return line.every(function (index) {
+            return board[index] === player;
+        });
+
+    });
+}
+
+
+/*
+    Analyze every 3×3 pixel section.
+*/
+function analyzeBoards(data, width, height) {
+
+    const boardsX = width / 3;
+    const boardsY = height / 3;
+
+    let xWins = 0;
+    let oWins = 0;
+    let ties = 0;
+
+    /*
+        Store the result of each board.
+
+        X = X win
+        O = O win
+        T = tie
+    */
+    const boardResults = [];
+
+
+    for (let boardY = 0; boardY < boardsY; boardY++) {
+
+        for (let boardX = 0; boardX < boardsX; boardX++) {
+
+            const board = [];
+
+
+            /*
+                Read the 9 pixels.
+
+                Black = X
+                White = O
+            */
+            for (let localY = 0; localY < 3; localY++) {
+
+                for (let localX = 0; localX < 3; localX++) {
+
+                    const pixelX =
+                        boardX * 3 + localX;
+
+                    const pixelY =
+                        boardY * 3 + localY;
+
+                    const index =
+                        (pixelY * width + pixelX) * 4;
+
+                    const brightness =
+                        data[index];
+
+                    /*
+                        Black = X
+                        White = O
+                    */
+                    if (brightness < 128) {
+                        board.push("X");
+                    } else {
+                        board.push("O");
+                    }
+                }
+            }
+
+
+            const xHasWin = hasWin(board, "X");
+            const oHasWin = hasWin(board, "O");
+
+            let result;
+
+
+            /*
+                Normally only one player should win.
+
+                Since this is an arbitrary 3×3 image rather than
+                a legal game of Tic-Tac-Toe, it is possible for
+                both colors to have winning lines simultaneously.
+
+                We classify that situation as a tie so there
+                remain exactly three possible outcomes.
+            */
+            if (xHasWin && !oHasWin) {
+
+                result = "X";
+                xWins++;
+
+            } else if (oHasWin && !xHasWin) {
+
+                result = "O";
+                oWins++;
+
+            } else {
+
+                result = "T";
+                ties++;
+            }
+
+            boardResults.push(result);
+        }
+    }
+
+
+    /*
+        Draw the large Tic-Tac-Toe-board map.
+    */
+    drawGrid(
+        boardResults,
+        boardsX,
+        boardsY
+    );
+
+
+    /*
+        Update statistics.
+    */
+    const total =
+        xWins + oWins + ties;
+
+    const xPercent =
+        total ? (xWins / total * 100) : 0;
+
+    const oPercent =
+        total ? (oWins / total * 100) : 0;
+
+    const tiePercent =
+        total ? (ties / total * 100) : 0;
+
+
+    document.getElementById("xWins").textContent =
+        xWins;
+
+    document.getElementById("oWins").textContent =
+        oWins;
+
+    document.getElementById("ties").textContent =
+        ties;
+
+
+    document.getElementById("xPercent").textContent =
+        xPercent.toFixed(1) + "%";
+
+    document.getElementById("oPercent").textContent =
+        oPercent.toFixed(1) + "%";
+
+    document.getElementById("tiePercent").textContent =
+        tiePercent.toFixed(1) + "%";
+
+
+    /*
+        Determine the highest category.
+    */
+    const scores = [
+        { name: "X", value: xWins },
+        { name: "O", value: oWins },
+        { name: "Tie", value: ties }
+    ];
+
+    const highest =
+        Math.max(
+            xWins,
+            oWins,
+            ties
+        );
+
+    /*
+        Remove old highlighting.
+    */
+    document
+        .getElementById("xStat")
+        .classList.remove("winner");
+
+    document
+        .getElementById("oStat")
+        .classList.remove("winner");
+
+    document
+        .getElementById("tieStat")
+        .classList.remove("winner");
+
+
+    /*
+        Highlight all categories tied for highest.
+    */
+    if (xWins === highest) {
+        document
+            .getElementById("xStat")
+            .classList.add("winner");
+    }
+
+    if (oWins === highest) {
+        document
+            .getElementById("oStat")
+            .classList.add("winner");
+    }
+
+    if (ties === highest) {
+        document
+            .getElementById("tieStat")
+            .classList.add("winner");
+    }
+
+
+    /*
+        Overall result text.
+    */
+    const winners =
+        scores
+            .filter(s => s.value === highest)
+            .map(s => s.name);
+
+    let resultText;
+
+    if (winners.length === 1) {
+
+        resultText =
+            `Highest score: ${winners[0]} with ${highest} board` +
+            (highest === 1 ? "" : "s") + ".";
+
+    } else {
+
+        resultText =
+            `Highest score is tied between: ${winners.join(", ")}.`;
+    }
+
+    document.getElementById("overallResult").textContent =
+        resultText;
+
+
+    document.getElementById("boardInfo").textContent =
+        `${boardsX} × ${boardsY} Tic-Tac-Toe games analyzed — ` +
+        `${total} games total.`;
+}
+
+
+/*
+    Draw a visual representation of the results.
+
+    Each 3×3 pixel game becomes one larger cell:
+
+        RED   = X won
+        WHITE = O won
+        GOLD  = tie
+*/
+function drawGrid(results, width, height) {
+
+    /*
+        Make each mini-game 12×12 display pixels.
+    */
+    const cellSize = 12;
+
+    gridCanvas.width =
+        width * cellSize;
+
+    gridCanvas.height =
+        height * cellSize;
+
+    const ctx =
+        gridCanvas.getContext("2d");
+
+    ctx.clearRect(
+        0,
+        0,
+        gridCanvas.width,
+        gridCanvas.height
+    );
+
+
+    for (let y = 0; y < height; y++) {
+
+        for (let x = 0; x < width; x++) {
+
+            const result =
+                results[y * width + x];
+
+            if (result === "X") {
+
+                ctx.fillStyle = "#e33";
+
+            } else if (result === "O") {
+
+                ctx.fillStyle = "#eee";
+
+            } else {
+
+                ctx.fillStyle = "#d9ad32";
+            }
+
+
+            ctx.fillRect(
+                x * cellSize,
+                y * cellSize,
+                cellSize,
+                cellSize
+            );
+
+
+            /*
+                Grid lines.
+            */
+            ctx.strokeStyle = "#111";
+            ctx.lineWidth = 1;
+
+            ctx.strokeRect(
+                x * cellSize + 0.5,
+                y * cellSize + 0.5,
+                cellSize - 1,
+                cellSize - 1
+            );
+        }
+    }
+}
+
+</script>
+
+</body>
+</html>
